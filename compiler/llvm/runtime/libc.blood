@@ -86,6 +86,9 @@ pub fn is_linux_only(symbol: str) -> bool {
 /// (`Wasm32Unknown`, `Wasm32Wasi`) preserve `llvm_scalar_row(s).c_ext` (`signext`/`zeroext`); standard
 /// AAPCS64 (`Aarch64Linux`, `Aarch64Windows`) and Win64 (`X86_64Windows`) emit none.
 pub fn c_extension_for(t: LlvmTarget, s: BirScalar) -> str {
+    // RISC-V psABI: widen to 32 bits according to signedness, then sign
+    // extend to XLEN, including unsigned 32-bit arguments and results.
+    if t is LlvmTarget.Riscv64Linux && (s is BirScalar.I32 | BirScalar.U32) { return "signext" }
     match target_profile(t).c_narrow_int_ext {
         CNarrowIntExt.SignZeroExt => llvm_scalar_row(s).c_ext,
         CNarrowIntExt.None => "",

@@ -120,7 +120,9 @@ test "target arch: triple wins, and empty triple checks PROCESSOR_ARCHITECTURE o
     assert !libllvm_is_non_elf_triple("x86_64-unknown-linux-gnu") && !libllvm_is_non_elf_triple("aarch64-unknown-linux-gnu")
     // A distribution vendor is the same ELF target; an unsupported triple fails closed as non-ELF.
     assert !libllvm_is_non_elf_triple("x86_64-redhat-linux-gnu") && !libllvm_is_non_elf_triple("aarch64-alpine-linux-musl")
-    assert libllvm_is_non_elf_triple("riscv64-unknown-linux-gnu")
+    assert !libllvm_is_non_elf_triple("riscv64-unknown-linux-gnu")
+    assert !libllvm_is_non_elf_triple("riscv64-unknown-linux-musl")
+    assert libllvm_is_non_elf_triple("riscv32-unknown-linux-gnu")
 }
 
 /// Windows `PATH` splitting, absolute-path detection, and the toolchain cache dir.

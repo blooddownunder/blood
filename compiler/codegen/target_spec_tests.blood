@@ -65,12 +65,14 @@ priv fn ts_all_fixtures() -> Vec<TargetSpecFixture> {
         ts_posix_fixture(TargetId.Aarch64Watchos, LlvmTarget.Aarch64Watchos, ParsedEnv.Darwin, "arm64-apple-watchos26.0", PosixLibc.Darwin, TlsDialect.Default, ErrnoKind.DarwinError, "__error"),
         ts_posix_fixture(TargetId.Aarch64WatchosSimulator, LlvmTarget.Aarch64WatchosSimulator, ParsedEnv.Darwin, "arm64-apple-watchos10.0-simulator", PosixLibc.Darwin, TlsDialect.Default, ErrnoKind.DarwinError, "__error"),
         ts_posix_fixture(TargetId.Aarch64Android, LlvmTarget.Aarch64Android, ParsedEnv.Android, "aarch64-unknown-linux-android28", PosixLibc.Bionic, TlsDialect.Default, ErrnoKind.BionicErrno, "__errno"),
+        ts_posix_fixture(TargetId.Riscv64LinuxGnu, LlvmTarget.Riscv64Linux, ParsedEnv.Gnu, "riscv64-unknown-linux-gnu", PosixLibc.Gnu, TlsDialect.Default, ErrnoKind.GlibcLocation, "__errno_location"),
+        ts_posix_fixture(TargetId.Riscv64LinuxMusl, LlvmTarget.Riscv64Linux, ParsedEnv.Musl, "riscv64-unknown-linux-musl", PosixLibc.Musl, TlsDialect.Default, ErrnoKind.GlibcLocation, "__errno_location"),
     ]
 }
 
-test "TARGET_SPECS matches the declarative fixture for all 20 supported targets" {
+test "TARGET_SPECS matches the declarative fixture for all supported targets" {
     let fixtures = ts_all_fixtures()
-    assert TARGET_SPECS.len() == 20u64
+    assert TARGET_SPECS.len() == 22u64
     assert fixtures.len() == TARGET_SPECS.len()
     let gnu2_count: u64 = 0u64
     for i in 0u64..TARGET_SPECS.len() {
@@ -118,7 +120,7 @@ test "TARGET_SPECS matches the declarative fixture for all 20 supported targets"
     assert !(errno_provider(target_spec(TargetId.Wasm32Unknown).runtime) is ErrnoProvider.Host(_))
 }
 
-test "target_id_from_parsed agrees with triple_env_matches across all 108 target/env pairs" {
+test "target_id_from_parsed agrees with triple_env_matches across all target/env pairs" {
     let envs: [ParsedEnv; 6] = [
         ParsedEnv.Darwin,
         ParsedEnv.Gnu,

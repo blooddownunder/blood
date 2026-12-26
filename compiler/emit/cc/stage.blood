@@ -374,6 +374,10 @@ priv fn emit_llvm_options_at(cc: CcIdentity, forced: Option<i32>) -> ObjOptions 
     if is_arm64 {
         emit_push_feature(mut driver_features, compiler.arm_driver_feature_attrs(flags_view))
     }
+    if pt_opt is .Some(rv) && rv.arch() is .Riscv64 {
+        cpu = "generic-rv64"
+        emit_push_feature(mut driver_features, "+m,+a,+f,+d,+c,+zicsr,+zifencei")
+    }
     let features = driver_features
     emit_push_feature(mut features, xclang_features)
     if forced is Option.Some { value: f } { level = f }

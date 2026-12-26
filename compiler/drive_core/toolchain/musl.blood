@@ -71,7 +71,7 @@ priv fn musl_path_strictly_within(parent: str, child: str, style: PathStyle) -> 
 
 /// Canonical Linux architecture name for a target-triple arch token, or `None` when `tok` is not
 /// a recognized architecture token (e.g. a vendor token like `unknown`/`alpine` or a store hash).
-/// Kept separate from Blood's 3-arch `TargetArch` because foreign multiarch symlinks can target
+/// Kept separate from Blood's `TargetArch` because foreign multiarch symlinks can target
 /// any Linux architecture outside Blood's supported targets.
 priv fn musl_normalize_arch_token(tok: str) -> Option<str> {
     if tok == "x86_64" || tok == "amd64" { return .Some("x86_64") }
@@ -269,12 +269,9 @@ priv fn musl_target_elf_machine(t: Target) -> Option<u16> {
     match t.arch() {
         .X86_64 => .Some(binfmt.EM_X86_64)
         .Aarch64 => .Some(binfmt.EM_AARCH64)
+        .Riscv64 => .Some(binfmt.EM_RISCV)
         _ => .None
     }
-}
-
-priv fn musl_other_arch_name(arch: str) -> str {
-    if arch == "x86_64" { "aarch64" } else { "x86_64" }
 }
 
 priv fn musl_elf_ehdr_matches(hv: [u8], want_machine: u16, kind: MuslElfKind) -> bool {
@@ -393,9 +390,10 @@ priv fn musl_inspect_canon_lib_dir(
     want_machine: u16,
 ) -> MuslDirEvidence needs { std.os.Libc } {
     if musl_canon_path_conflicts_target(canon, base, arch, style) { return .Conflict }
-    let other_arch = musl_other_arch_name(arch)
-    if host_path_is_file(join_root_rel_for(canon, "ld-musl-$other_arch.so.1", style)) {
-        return .Conflict
+    for other_arch in ["x86_64", "aarch64", "riscv64"] {
+        if other_arch != arch && host_path_is_file(join_root_rel_for(canon, "ld-musl-$other_arch.so.1", style)) {
+            return .Conflict
+        }
     }
     let has_any = false
     let has_loader = false

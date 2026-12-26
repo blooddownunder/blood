@@ -14,7 +14,7 @@ priv const C_TARGET_INT_DEF_TAG: u64 = 0x1_0000_0000u64
 /// because Bionic `nfds_t` is 32-bit `unsigned int`).
 @inline
 priv fn c_target_int_all_64(t: LlvmTarget) -> bool {
-    t is LlvmTarget.X86_64Linux | LlvmTarget.Aarch64Linux
+    target_profile(t).os is TargetOsKind.Linux
 }
 
 /// The bits a `CTargetIntKind` has on `t`: `long` is 32 on Windows (LLP64) and WASM, `size_t` on

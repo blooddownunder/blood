@@ -1,4 +1,4 @@
-/// Always-on crash unwinder emitted into `rt.ll` (POSIX, Windows, and WebAssembly stubs).
+/// Crash unwinder emitted into `rt.ll` (POSIX, Windows, or stubs for WebAssembly and RV64).
 ///
 /// On POSIX, installs a 64 KiB `sigaltstack` and `sigaction` handlers for `SIGSEGV`, `SIGBUS`,
 /// `SIGILL`, `SIGFPE`, `SIGTRAP`, and `SIGABRT` via `@__blood_rt_init` (registered in
@@ -26,7 +26,7 @@ pub const LINUX_SA_FLAGS: i32 = -2013265916
 pub const DARWIN_SA_FLAGS: i32 = 69
 
 /// Exhaustive POSIX signal frame and `sigaction`/`stack_t` layout for `target`, or `.None` for
-/// non-POSIX targets (Windows, WebAssembly). Every [[LlvmTarget]] variant is matched explicitly so
+/// targets without a POSIX unwinder. Every [[LlvmTarget]] variant is matched explicitly so
 /// adding a backend target cannot silently fall back to zeroed offsets.
 priv fn posix_crash_target_layout(target: LlvmTarget) -> Option<CrashTargetLayout> {
     match target {
@@ -73,6 +73,7 @@ priv fn posix_crash_target_layout(target: LlvmTarget) -> Option<CrashTargetLayou
             ss_disable: 2,
         })
         LlvmTarget.X86_64Windows
+        | LlvmTarget.Riscv64Linux
         | LlvmTarget.Aarch64Windows
         | LlvmTarget.Wasm32Unknown
         | LlvmTarget.Wasm32Wasi => .None
@@ -89,7 +90,7 @@ priv fn assert_valid_posix_crash_layout(layout: CrashTargetLayout) {
 }
 
 /// Single source of truth for per-OS signal frame and `sigaction`/`stack_t` layouts.
-/// Non-POSIX targets (where [[posix_crash_target_layout]] returns `.None`) return zeroed POSIX
+/// Targets without an unwinder (where [[posix_crash_target_layout]] returns `.None`) return zeroed POSIX
 /// offsets with the target's instruction-size `ret_sub` for callers that need a flat record.
 pub fn crash_target_layout(target: LlvmTarget) -> CrashTargetLayout {
     match posix_crash_target_layout(target) {
@@ -97,6 +98,7 @@ pub fn crash_target_layout(target: LlvmTarget) -> CrashTargetLayout {
         .None => {
             let ret_sub: u64 = match target_profile(target).arch {
                 TargetArch.Aarch64 => 4
+                TargetArch.Riscv64 => 2
                 TargetArch.X86_64 | TargetArch.Wasm32 => 1
             }
             CrashTargetLayout {
@@ -467,8 +469,8 @@ priv fn push_crash_handler(mut out: str, link: str, layout: CrashTargetLayout) {
     ])
 }
 
-/// Minimal WASM runtime unwind stubs: keeps `RT_SIGS` defined without POSIX `sigaltstack`/`sigaction`.
-priv fn push_wasm_crash_stubs(mut out: str, link: str) {
+/// Keep `RT_SIGS` defined on targets without a signal-context unwinder.
+priv fn push_crash_stubs(mut out: str, link: str) {
     out.push("define ${link}void @__blood_unwind_write(i32 %signo, i64 %addr, i64 %pc, i64 %fp, i64 %sp, i64 %leaf) cold noinline #0 {\nentry:\n  ret void\n}\n\n")
     out.push("define ${link}void @__blood_crash_handler(i32 %signo, ptr %info, ptr %uc) cold noinline #0 {\nentry:\n  ret void\n}\n\n")
     out.push("define ${link}void @__blood_rt_thread_init() cold noinline #0 {\nentry:\n  ret void\n}\n\n")
@@ -989,17 +991,18 @@ priv fn push_windows_crash_runtime(mut out: str, link: str, target: LlvmTarget, 
 }
 
 /// Emit the crash unwinder runtime into `rt.ll`: Windows SEH/`dbghelp.dll`/RVA unwinder,
-/// WebAssembly stubs, or POSIX `sigaltstack`/`sigaction`/FP unwinder.
+/// stubs, or POSIX `sigaltstack`/`sigaction`/FP unwinder.
 pub fn push_crash_unwind_runtime(mut out: str, link: str, target: LlvmTarget, library: bool, mode: RtMode, image: CrashImage) {
     if target_is_windows(target) {
         push_windows_crash_runtime(mut out, link, target, library, mode)
         return
     }
-    if target_is_wasm(target) {
-        push_wasm_crash_stubs(mut out, link)
+    let layout = crash_target_layout(target)
+    // The flat layout has no sigaction storage on targets without an unwinder.
+    if layout.sa_size == 0 {
+        push_crash_stubs(mut out, link)
         return
     }
-    let layout = crash_target_layout(target)
     assert_valid_posix_crash_layout(layout)
     let globals_mode: CrashGlobalsMode = if library { CrashGlobalsMode.Library } else if image is .Resident { CrashGlobalsMode.Resident } else { CrashGlobalsMode.Eager }
     push_crash_globals(mut out, target, globals_mode, rt_tls_model(mode, target))

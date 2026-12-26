@@ -170,6 +170,12 @@ priv const WASM_BASE_FEATURE_FLAGS: [str; 4] = ["-mbulk-memory", "-mmutable-glob
 /// Append the target CPU flag (and, for a native probe with `-target-feature` tokens, each
 /// ordered `-Xclang -target-feature -Xclang <feat>` tuple) to `out`.
 priv fn emit_cc_cpu_flags(target: str, resolved: ResolvedCpu, mut out: Vec<str>) {
+    if cc_parsed_target(target) is .Some(pt) && pt.arch() is compiler.TargetArch.Riscv64 {
+        // Some distro Clang builds default to RVA23. C906 has no ratified RVV.
+        out.push("-march=rv64gc")
+        out.push("-mabi=lp64d")
+        return
+    }
     match resolved {
         ResolvedCpu.Override { value } => {
             if emit_cc_cpu_flag_for(target, value) is .Some(cpu) { out.push(cpu) }
