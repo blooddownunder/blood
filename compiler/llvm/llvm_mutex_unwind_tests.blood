@@ -302,15 +302,12 @@ test "the emitted unwind poisons held critical sections before the scope unwind,
     }
     let wi = unit_rt_ir(RtInput { target: "x86_64-pc-windows-msvc", arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.Library })?
     assert wi.contains("declare void @WakeByAddressAll(ptr) nounwind")
-    // AArch64 Linux and Android use the asm-generic futex syscall number 98; x86-64 Linux uses 202.
-    let al = unit_rt_ir(RtInput { target: "aarch64-unknown-linux-gnu", arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.Library })?
-    assert al.contains("@syscall(i64 98, i64 %a, i32 129, i32 2147483647, i64 0, i64 0, i32 0)")
-    assert !al.contains("@syscall(i64 202, i64 %a")
-    assert al.contains("declare i64 @syscall(i64, ...) nounwind")
-    let an = unit_rt_ir(RtInput { target: "aarch64-unknown-linux-android28", arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.Library })?
-    assert an.contains("@syscall(i64 98, i64 %a, i32 129, i32 2147483647, i64 0, i64 0, i32 0)")
-    assert !an.contains("@syscall(i64 202, i64 %a")
-    assert an.contains("declare i64 @syscall(i64, ...) nounwind")
+    for triple in ["aarch64-unknown-linux-gnu", "aarch64-unknown-linux-android28", "riscv64-unknown-linux-gnu", "riscv64-unknown-linux-musl"] {
+        let rt = unit_rt_ir(RtInput { target: triple.clone(), arena_capacity_bytes: 65536, unchecked_bounds: false, mode: .Library })?
+        assert rt.contains("@syscall(i64 98, i64 %a, i32 129, i32 2147483647, i64 0, i64 0, i32 0)")
+        assert !rt.contains("@syscall(i64 202, i64 %a")
+        assert rt.contains("declare i64 @syscall(i64, ...) nounwind")
+    }
     // A program traps with `_exit` and has no host frame, so it carries none of this.
     let prog = unit_rt_ir(test_rt_input())?
     assert !prog.contains("@__blood_mutex_unwind") && !prog.contains("@__blood_futex_wake_all") && !prog.contains("@__blood_futex_bump_wake")

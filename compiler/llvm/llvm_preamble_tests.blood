@@ -1348,10 +1348,11 @@ test "64-bit Linux C extern declarations emit nonlazybind; other targets omit it
     }
     for p in TARGET_PROFILES {
         let t = p.target
-        let nonlazy_attr = if t is .X86_64Linux | .Aarch64Linux { " nonlazybind" } else { "" }
+        let nonlazy_attr = if t is .X86_64Linux | .Aarch64Linux | .Riscv64Linux { " nonlazybind" } else { "" }
         let unwind_attr = c_extern_unwind_attrs(t)
         assert decl_in(rand_sig, t)? == "declare i64 @random()${unwind_attr}${nonlazy_attr}"
-        assert decl_in(pid_sig, t)? == "declare i32 @getpid() nounwind${nonlazy_attr}"
+        let pid_ret = if t is .Riscv64Linux { "signext i32" } else { "i32" }
+        assert decl_in(pid_sig, t)? == "declare $pid_ret @getpid() nounwind${nonlazy_attr}"
         if p.ptr_width is .B64 {
             assert decl_in(len_sig, t)?
                 == "declare i64 @strlen(ptr nocapture readonly) nounwind readonly${nonlazy_attr}"
@@ -1380,7 +1381,7 @@ test "64-bit Linux C extern declarations emit nonlazybind; other targets omit it
 test "64-bit Linux runtime and entry C declarations emit nonlazybind; other targets omit it" {
     for p in TARGET_PROFILES {
         let t = p.target
-        let is_linux64 = t is .X86_64Linux | .Aarch64Linux
+        let is_linux64 = t is .X86_64Linux | .Aarch64Linux | .Riscv64Linux
         let nonlazy_attr = if is_linux64 { " nonlazybind" } else { "" }
         let rows: Vec<EmitRow> = []
         push_c_decls(mut rows, ["getauxval", "syscall"], t)

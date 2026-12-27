@@ -14,6 +14,8 @@ The compiler reads every target from `TARGET_PROFILES` in
 | `linux-arm64` | `aarch64-unknown-linux-gnu` | `exe`, `cdylib`, `staticlib`, `dylib`, `ir` | Release CI (cross-built, QEMU-smoked) |
 | *(triple only)* | `x86_64-unknown-linux-musl` | `exe`, `staticlib`, `ir` | Cross-compile (needs `musl-dev` or `BLOOD_MUSL_SYSROOT`) |
 | *(triple only)* | `aarch64-unknown-linux-musl` | `exe`, `staticlib`, `ir` | Cross-compile (needs `musl-dev` or `BLOOD_MUSL_SYSROOT`) |
+| `linux-riscv64` | `riscv64-unknown-linux-gnu` | `staticlib` | Experimental RV64GC, LP64D |
+| *(triple only)* | `riscv64-unknown-linux-musl` | `staticlib` | Experimental RV64GC, LP64D |
 | `windows-x64` | `x86_64-pc-windows-msvc` | `exe`, `cdylib`, `dylib`, `ir` | Experimental; tested in CI (`windows.yml`) |
 | `windows-arm64` | `aarch64-pc-windows-msvc` | `exe`, `cdylib`, `dylib`, `ir` | Experimental, cross-compile only (ABI checks only) |
 | `wasm32-unknown` | `wasm32-unknown-unknown` | `exe`, `cdylib`, `ir` | Tested in CI (`ui-preview`); needs `wasm-ld` |
@@ -39,6 +41,7 @@ The compiler reads every target from `TARGET_PROFILES` in
 ## Notes
 
 - `staticlib` works only for arm64 Apple and Linux ELF (glibc/musl) targets.
+- [RISC-V Linux](riscv64.md) cross-compiles C-callable archives. Link with an RV64GC LP64D toolchain.
 - Linux glibc cross-builds: if Clang lacks a sysroot, set `BLOOD_CC` to a wrapper named `clang` or `<triple>-clang` (no `.sh` suffix) passing `--target=<triple> --sysroot=<dir>` (optional `-B<gcc-dir>`).
 - Linux musl isolates `c_sources` via `-nostdlibinc -isystem` (`musl-dev`, native musl, or `BLOOD_MUSL_SYSROOT`); `--emit ir` is host-free.
 - Apple app targets (iOS, Mac Catalyst, tvOS, visionOS, watchOS) emit only `staticlib` and `ir`.

@@ -283,7 +283,7 @@ priv fn native_plan_flags_with(purpose: blood.drive_core.EmitPurpose, cc: CcIden
                 continue
             }
             let f = cc.flags[i]
-            if native_is_cpu_flag(f) {
+            if native_is_cpu_flag(f) || f.starts_with("-mabi=") {
                 out.push(f.clone())
                 i += 1u64
             } else if np_flag_takes_next_arg(f) && i + 1u64 < cc.flags.len() {

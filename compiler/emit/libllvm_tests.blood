@@ -105,6 +105,8 @@ test "target arch: triple wins, and empty triple checks PROCESSOR_ARCHITECTURE o
     assert libllvm_arch_name(libllvm_arch("aarch64-unknown-linux-gnu")) == "AArch64" && libllvm_arch_name(libllvm_arch("arm64-apple-macosx15.0")) == "AArch64"
     assert libllvm_arch_name(libllvm_arch("x86_64-unknown-linux-gnu")) == "X86" && libllvm_arch_name(libllvm_arch("x86_64-apple-darwin27.0.0")) == "X86"
     assert libllvm_arch_name(libllvm_arch("i686-pc-linux-gnu")) == "X86"
+    assert libllvm_arch_name(libllvm_arch("riscv64-unknown-linux-gnu")) == "RISCV"
+    assert libllvm_arch_name(libllvm_arch("riscv64-unknown-linux-musl")) == "RISCV"
     assert libllvm_arch_name(libllvm_arch("wasm32-unknown-unknown")) == "WebAssembly" && libllvm_arch_name(libllvm_arch("wasm32-wasip1")) == "WebAssembly"
     // Windows host arch detection (target_os = std.os.Os.Windows): ARM64 -> AArch64, AMD64/empty -> X86.
     assert libllvm_arch_name(libllvm_arch_for("", std.os.Os.Windows, "ARM64", std.os.CpuArch.X86_64)) == "AArch64"
@@ -127,7 +129,9 @@ test "target arch: triple wins, and empty triple checks PROCESSOR_ARCHITECTURE o
     assert !libllvm_is_non_elf_triple("x86_64-unknown-linux-gnu") && !libllvm_is_non_elf_triple("aarch64-unknown-linux-gnu")
     // A distribution vendor is the same ELF target; an unsupported triple fails closed as non-ELF.
     assert !libllvm_is_non_elf_triple("x86_64-redhat-linux-gnu") && !libllvm_is_non_elf_triple("aarch64-alpine-linux-musl")
-    assert libllvm_is_non_elf_triple("riscv64-unknown-linux-gnu")
+    assert !libllvm_is_non_elf_triple("riscv64-unknown-linux-gnu")
+    assert !libllvm_is_non_elf_triple("riscv64-unknown-linux-musl")
+    assert libllvm_is_non_elf_triple("riscv32-unknown-linux-gnu")
 }
 
 /// Windows `PATH` splitting, absolute-path detection, and the toolchain cache dir.

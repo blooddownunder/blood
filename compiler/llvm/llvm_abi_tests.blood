@@ -586,8 +586,14 @@ test "scalar_row and llvm_scalar_row stay in sync for scalar tags, widths, llvm 
         assert is_int(s) == !r.float
         assert llvm_scalar(s) == lr.llvm
         for p in TARGET_PROFILES {
-            let want_ext: str = if p.c_narrow_int_ext is CNarrowIntExt.SignZeroExt { lr.c_ext.clone() } else { "" }
-            assert c_extension_for(p.target, s) == want_ext
+            let ext = c_extension_for(p.target, s)
+            if p.arch is .Riscv64 && (s is .I32 | .U32) {
+                assert ext == "signext"
+            } else if p.c_narrow_int_ext is CNarrowIntExt.SignZeroExt {
+                assert ext == lr.c_ext
+            } else {
+                assert ext == ""
+            }
         }
     }
     assert llvm_scalar_row(BirScalar.F64).llvm == "double" && llvm_scalar_row(BirScalar.F32).llvm == "float"

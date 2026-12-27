@@ -681,6 +681,77 @@ test "K2 --cdylib links ordered @export roots with a C header, warms through obj
     }
 }
 
+test "RV64 Linux accepts static libraries and refuses other link kinds" {
+    for target in ["linux-riscv64", "riscv64-linux-gnu", "riscv64-unknown-linux-musl"] {
+        assert qv2_link_refusal(.StaticLib, target, .Some("app.h")) is .None
+        for kind in [blood.drive_core.LinkKind.Executable, .CDylib, .Dylib, .HostExport] {
+            assert qv2_link_refusal(kind, target, .None) is .Some(why) && why.contains("--emit staticlib")
+        }
+    }
+}
+
+priv fn tgt_rv64_caller(triple: str) -> Option<std.sys.Exit> needs { std.r#test.Asserts } fails {
+    std.os.Errno, std.sys.IoError, blood.drive_core.IoFailed, blood.drive_core.BackingRefused, blood.emit.EmitFault,
+} {
+    provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
+        let .Some(qemu) = blood.drive_core.find_host_tool("qemu-riscv64", .Plain) else {
+            std.test.skip("requires qemu-riscv64")
+            return .None
+        }
+        let .Some(cc) = blood.drive_core.find_host_tool("$triple-gcc", .Plain) else {
+            std.test.skip("requires $triple-gcc with static RV64GC libc")
+            return .None
+        }
+        let dir = std.os.temp_dir(sse_tmp(), "blood-rv64")?
+        defer { std.os.remove_all(dir) ?? () }
+        let root = "$dir/app"
+        tgt_lib_app(root, ["rv_put", "rv_scale"], [("lib.blood", """
+            namespace app
+            @export("rv_put")
+            pub fn put(x: u32, delta: i32, mut out: [u32]) -> u32 {
+                out[0] = x
+                if delta < 0 { x } else { 0 }
+            }
+            @export("rv_scale")
+            pub fn scale(x: f64, factor: f64) -> f64 { x * factor }
+            """)])?
+        tgt_write("$dir/caller.c", """
+            #include "app.h"
+            #include <setjmp.h>
+            _Static_assert(sizeof(jmp_buf) <= 352 && _Alignof(jmp_buf) <= 16, "RV64 jump buffer");
+            int main(void) {
+                uint32_t out = 0, x = UINT32_C(0x8000002a);
+                if (rv_put(x, -1, &out, 1) != x || out != x || blood_last_trap_code()) return 1;
+                if (rv_scale(1.25, 2.0) != 2.5) return 2;
+                if (rv_put(x, -1, &out, 0) != 0 || !blood_last_trap_code()) return 3;
+                if (rv_put(x, -1, &out, 1) != x || blood_last_trap_code()) return 4;
+                return 0;
+            }
+            """)?
+        let build = Command.Build { entry: "app", out: "$dir/libapp.a", kind: .StaticLib, target: triple.clone(), emit_header: .Some("$dir/app.h") }
+        let result = tgt_run(tgt_inv("$dir/db", build), root)?
+        if result.code != 0 { std.os.eprint(result.text) ?? () }
+        assert result.code == 0
+        let link = std.sys.Process.run_status(std.sys.argv_command([
+            cc, "-std=c11", "-O2", "-static", "-march=rv64gc", "-mabi=lp64d",
+            "$dir/caller.c", "$dir/libapp.a", "-lm", "-lpthread", "-ldl", "-o", "$dir/caller",
+        ]))?
+        if !(link.status is .Code { code: 0 }) { std.os.eprint(link.stderr) ?? () }
+        assert link.status is .Code { code: 0 }
+        let run = std.sys.Process.run_status(std.sys.argv_command([qemu, "-cpu", "rv64,v=false", "$dir/caller"]))?
+        if !(run.status is .Code { code: 0 }) { std.os.eprint(run.stderr) ?? () }
+        .Some(run.status)
+    }
+}
+
+test "RV64 Linux GNU static libraries interoperate with C under QEMU" {
+    assert tgt_rv64_caller("riscv64-linux-gnu")? == .Some(.Code { code: 0 })
+}
+
+test "RV64 Linux musl static libraries interoperate with C under QEMU" {
+    assert tgt_rv64_caller("riscv64-linux-musl")? == .Some(.Code { code: 0 })
+}
+
 test "K2 --emit cdylib links a dependency's extern service implementation without publishing it" {
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = std.os.temp_dir(sse_tmp(), "b2-cdylib-dep")?

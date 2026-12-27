@@ -83,6 +83,14 @@ priv fn ca_class(m: BirModule, abi: CAbi, def: u32, ptr: PtrWidth) -> str {
     } catch { BodyGap { reason } => reason }
 }
 
+test "RV64 rejects by-value C records before lowering a call" {
+    let m = ca_module()
+    let shapes = ca_shapes(mut m)
+    for shape in ["S1", "F2", "Big24"] {
+        assert ca_class(m, c_abi(.Riscv64Linux), ca_def(shapes, shape), .B64).contains("pass a pointer or slice")
+    }
+}
+
 test "AAPCS64 passes HFAs and HVAs in float registers, a 16-aligned record as i128, a word as i64 and a large one by caller copy" {
     let m = ca_module()
     let shapes = ca_shapes(mut m)

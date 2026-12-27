@@ -294,8 +294,8 @@ test "cc_lto_mode_for gates thin and full LTO on the opt-in, a Clang driver and 
     // fails closed instead of borrowing the host's object format.
     assert cc_lto_mode_for("clang", "x86_64-redhat-linux-gnu", thin, lld) is blood.drive_core.LtoMode.Thin
     assert cc_lto_mode_for("clang", "x86_64-redhat-linux-gnu", thin, absent) is blood.drive_core.LtoMode.Off
-    assert cc_lto_mode_for("clang", "riscv64-unknown-linux-gnu", thin, lld) is blood.drive_core.LtoMode.Off
-    assert cc_lto_mode_for("clang", "riscv64-unknown-linux-gnu", full, lld) is blood.drive_core.LtoMode.Off
+    assert cc_lto_mode_for("clang", "riscv32-unknown-linux-gnu", thin, lld) is blood.drive_core.LtoMode.Off
+    assert cc_lto_mode_for("clang", "riscv32-unknown-linux-gnu", full, lld) is blood.drive_core.LtoMode.Off
     assert cc_lto_mode_for("gcc", "arm64-apple-darwin", full, absent) is blood.drive_core.LtoMode.Off
     assert blood.drive_core.lto_mode_from("1", "") is blood.drive_core.LtoMode.Thin && blood.drive_core.lto_mode_from(" TRUE ", "") is blood.drive_core.LtoMode.Thin
     assert blood.drive_core.lto_mode_from("full", "0") is blood.drive_core.LtoMode.Full && blood.drive_core.lto_mode_from("thin", "false") is blood.drive_core.LtoMode.Thin
@@ -322,7 +322,7 @@ test "cc_pgo_mode_for runs PGO only on a native Clang Release image compile" {
     assert cc_pgo_mode_for("clang", "wasm32-wasip1", rel, exe, prof_use) is blood.drive_core.PgoMode.Off
     assert cc_pgo_mode_for("/usr/bin/gcc", "x86_64-unknown-linux-gnu", rel, exe, prof_use) is blood.drive_core.PgoMode.Off
     assert cc_pgo_mode_for("clang", "aarch64-redhat-linux-gnu", rel, exe, prof_use) is blood.drive_core.PgoMode.Use { .. }
-    assert cc_pgo_mode_for("clang", "riscv64-unknown-linux-gnu", rel, exe, prof_use) is blood.drive_core.PgoMode.Off
+    assert cc_pgo_mode_for("clang", "riscv32-unknown-linux-gnu", rel, exe, prof_use) is blood.drive_core.PgoMode.Off
     assert cc_pgo_mode_for("gcc", "arm64-apple-darwin", rel, exe, generate) is blood.drive_core.PgoMode.Off
     for k in [blood.drive_core.LinkKind.HostExport, blood.drive_core.LinkKind.Dylib, blood.drive_core.LinkKind.CDylib] {
         assert cc_pgo_mode_for("clang", "x86_64-unknown-linux-gnu", rel, k, prof_use) is blood.drive_core.PgoMode.Use { .. }
@@ -770,12 +770,27 @@ test "a Linux distribution's clang -dumpmachine vendor keeps ELF -fPIC, GNU2 TLS
     assert cc_flags_eq(rhel_arm_spec.c_flags.clone(), ["-std=c11", "-fPIC", "-fvisibility=hidden"])
 
     // An unsupported triple fails closed everywhere instead of borrowing the host's format.
-    let riscv = cc_identity_probed("clang 19", "riscv64-unknown-linux-gnu", blood.drive_core.EmitPurpose.Test, "", blood.drive_core.LtoMode.Off)
-    assert !riscv.flags.contains("-fPIC") && riscv.flags.contains("-faddrsig") && riscv.flags[riscv.flags.len() - 1] == "--target=riscv64-unknown-linux-gnu"
-    assert !cc_tls_gnu2_needed(cd, "riscv64-unknown-linux-gnu")
-    let riscv_spec = link_spec_for_kind_with_support(base, cd, "riscv64-unknown-linux-gnu", true)
+    let riscv = cc_identity_probed("clang 19", "riscv32-unknown-linux-gnu", blood.drive_core.EmitPurpose.Test, "", blood.drive_core.LtoMode.Off)
+    assert !riscv.flags.contains("-fPIC") && riscv.flags.contains("-faddrsig") && riscv.flags[riscv.flags.len() - 1] == "--target=riscv32-unknown-linux-gnu"
+    assert !cc_tls_gnu2_needed(cd, "riscv32-unknown-linux-gnu")
+    let riscv_spec = link_spec_for_kind_with_support(base, cd, "riscv32-unknown-linux-gnu", true)
     assert cc_flags_eq(riscv_spec.c_flags.clone(), ["-std=c11"])
-    assert !emit_llvm_options(CcIdentity { version: "clang", target: "riscv64-unknown-linux-gnu", flags: [] }).elf
+    assert !emit_llvm_options(CcIdentity { version: "clang", target: "riscv32-unknown-linux-gnu", flags: [] }).elf
+}
+
+test "RISC-V Linux uses RV64GC LP64D without vector extensions" {
+    for triple in ["riscv64-unknown-linux-gnu", "riscv64-unknown-linux-musl"] {
+        let cc = cc_identity_probed("clang 21", triple, blood.drive_core.EmitPurpose.Release, "", blood.drive_core.LtoMode.Off)
+        assert cc.flags.contains("-fPIC") && cc.flags.contains("-march=rv64gc") && cc.flags.contains("-mabi=lp64d")
+        let native = native_plan_flags(.Release, cc, [])
+        assert native.contains("-march=rv64gc") && native.contains("-mabi=lp64d")
+        let x64 = cc_identity_for_target(cc, blood.drive_core.LINUX_X64)
+        assert !x64.flags.contains("-march=rv64gc") && !x64.flags.contains("-mabi=lp64d")
+        let rv = cc_identity_for_target(x64, blood.drive_core.Target.parse(triple)?)
+        assert rv.flags.contains("-march=rv64gc") && rv.flags.contains("-mabi=lp64d")
+        let opts = emit_llvm_options(cc)
+        assert opts.elf && opts.cpu == "generic-rv64" && opts.features == "+m,+a,+f,+d,+c,+zicsr,+zifencei"
+    }
 }
 
 test "cc_target_flags_for_kind keys every iOS object by its SDK sysroot" {
@@ -2059,7 +2074,7 @@ test "Windows COFF flag keys compiler identity, keeps backing eligible, and zero
             match blood.drive_core.physical_host_target().arch() {
                 .X86_64 => ("x86_64-pc-windows-msvc", 0x64, 0x86)
                 .Aarch64 => ("aarch64-pc-windows-msvc", 0x64, 0xaa)
-                .Wasm32 => return
+                .Wasm32 | .Riscv64 => return
             }
         let cc_path = blood.drive_core.cc_program()
         if !blood.drive_core.link_cc_is_clang(cc_path) { return }
@@ -2849,7 +2864,7 @@ test "native target features isolate digests, flow to IR/LTO/native C, preserve 
         let arm_gen_empty = cc_identity_flags_resolved(rel, arm_lx, ResolvedCpu.Native { spec: NativeCpuSpec { cpu: "generic", features: [] } }, thin)
         assert cc_flags_eq(arm_gen_empty, cc_identity_flags(rel, arm_lx, "generic", thin))
 
-        // Empty and unsupported targets (e.g. riscv64, wasm32) never receive orphan -target-feature tuples.
+        // These targets never receive orphan x86 -target-feature tuples.
         let unsupported_targets: Vec<str> = ["", "   ", "riscv64-unknown-linux-gnu", "wasm32-unknown-unknown"]
         for ut: str in unsupported_targets {
             let ut_flags = cc_identity_flags_resolved(rel, ut, ResolvedCpu.Native { spec: NativeCpuSpec { cpu: "generic", features: ["+avx2", "-avx512f"] } }, thin)

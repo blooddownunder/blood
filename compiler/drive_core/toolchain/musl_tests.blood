@@ -186,11 +186,15 @@ test "musl layout resolver correlates headers and libs, verifies flat arch, and 
         musl_test_seed_libs("$deb_raw/usr/lib/x86_64-linux-musl", binfmt.EM_X86_64)?
         musl_test_seed_headers("$deb_raw/usr/include/aarch64-linux-musl")?
         musl_test_seed_libs("$deb_raw/usr/lib/aarch64-linux-musl", binfmt.EM_AARCH64)?
+        musl_test_seed_headers("$deb_raw/usr/include/riscv64-linux-musl")?
+        musl_test_seed_libs("$deb_raw/usr/lib/riscv64-linux-musl", binfmt.EM_RISCV)?
         let deb_host = musl_test_canon_dir(deb_raw)
         assert (musl_test_compile_flags(LINUX_X64_MUSL, MuslSysrootQuery { host_root: deb_host.clone() }) ?? [])
             == ["-nostdlibinc", "-isystem", join_root_rel_for(deb_host, "usr/include/x86_64-linux-musl", style)]
         assert (musl_test_compile_flags(LINUX_ARM64_MUSL, MuslSysrootQuery { host_root: deb_host.clone() }) ?? [])
             == ["-nostdlibinc", "-isystem", join_root_rel_for(deb_host, "usr/include/aarch64-linux-musl", style)]
+        assert (musl_test_compile_flags(LINUX_RISCV64_MUSL, MuslSysrootQuery { host_root: deb_host.clone() }) ?? [])
+            == ["-nostdlibinc", "-isystem", join_root_rel_for(deb_host, "usr/include/riscv64-linux-musl", style)]
         assert musl_link_args_with(LINUX_X64_MUSL, .Executable, MuslSysrootQuery { host_root: deb_host.clone() })?
             == musl_test_link_expected(deb_host, "usr/lib/x86_64-linux-musl", .Host)
         assert musl_link_args_with(LINUX_ARM64_MUSL, .Executable, MuslSysrootQuery { host_root: deb_host.clone() })?
@@ -207,7 +211,8 @@ test "musl layout resolver correlates headers and libs, verifies flat arch, and 
             == ["-nostdlibinc", "-isystem", join_root_rel_for(alpine_host, "usr/include", style)]
         assert musl_link_args_with(LINUX_X64_MUSL, .Executable, MuslSysrootQuery { host_root: alpine_host.clone() })?
             == musl_test_link_expected(alpine_host, "usr/lib", .Host)
-        assert musl_resolve_layout_with(LINUX_ARM64_MUSL, MuslSysrootQuery { host_root: alpine_host }) is .None
+        assert musl_resolve_layout_with(LINUX_ARM64_MUSL, MuslSysrootQuery { host_root: alpine_host.clone() }) is .None
+        assert musl_resolve_layout_with(LINUX_RISCV64_MUSL, MuslSysrootQuery { host_root: alpine_host }) is .None
 
         // 4a. Complete flat `/usr` native layout takes precedence over a stray partial (headers-only)
         //     multiarch `usr/include/<arch>-linux-musl` directory so pure-Blood links stay working.

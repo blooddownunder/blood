@@ -99,7 +99,7 @@ pub fn cc_identity_target(cc: CcIdentity) -> blood.drive_core.Target {
 
 /// `cc` as the identity a C compile for `target` runs under: unchanged when `cc` already compiles
 /// for `target`, else renamed to `target`'s triple with every host-bound flag dropped (CPU
-/// `-march=`/`-mcpu=`, `-Xclang -target-feature -Xclang <feat>`, `-m<feature>` and TLS dialect,
+/// `-march=`/`-mcpu=`, `-mabi=`, `-Xclang -target-feature -Xclang <feat>`, `-m<feature>` and TLS dialect,
 /// `COFF_NATIVE_FORWARD_FLAGS`, `-isysroot`/`--sysroot` and their operands, ELF `-fPIC`, and
 /// target/arch selectors `--target=`, `--target <triple>`, `-target <triple>`, `-arch <arch>`,
 /// `-target-arch-variant`, `-darwin-target-variant*`, and `-Xarch_*`).
@@ -143,6 +143,9 @@ priv fn cc_identity_for_target(cc: CcIdentity, target: blood.drive_core.Target) 
             i += 1u64
         }
     }
+    if target.arch() is .Riscv64 {
+        for f in RV64_FLAGS { flags.push(f.clone()) }
+    }
     for f in coff_target_flags(target.profile()) {
         if !native_flags_has_option(flags, f) { flags.push(f.clone()) }
     }
@@ -175,9 +178,16 @@ priv fn coff_target_flags(p: compiler.TargetProfile) -> Vec<str> {
 /// Baseline WebAssembly target features pinned explicitly so older distro toolchains never drift.
 priv const WASM_BASE_FEATURE_FLAGS: [str; 4] = ["-mbulk-memory", "-mmutable-globals", "-msign-ext", "-mnontrapping-fptoint"]
 
+/// Pin RV64GC: some Linux drivers default to RVA23, which requires vector instructions.
+priv const RV64_FLAGS: [str; 2] = ["-march=rv64gc", "-mabi=lp64d"]
+
 /// Append the target CPU flag (and, for a native probe with `-target-feature` tokens, each
 /// ordered `-Xclang -target-feature -Xclang <feat>` tuple) to `out`.
 priv fn emit_cc_cpu_flags(target: str, resolved: ResolvedCpu, mut out: Vec<str>) {
+    if cc_parsed_target(target) is .Some(pt) && pt.arch() is .Riscv64 {
+        for f in RV64_FLAGS { out.push(f.clone()) }
+        return
+    }
     match resolved {
         ResolvedCpu.Override { value } => {
             if emit_cc_cpu_flag_for(target, value) is .Some(cpu) { out.push(cpu) }

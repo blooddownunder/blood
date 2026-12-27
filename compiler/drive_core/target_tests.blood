@@ -1,5 +1,5 @@
 /// Tests for `target.blood`: projection parity with `compiler/codegen/target_profile.blood` across
-/// all eighteen `TARGET_PROFILES` rows and both Linux musl environments, short-name/triple/Pack
+/// all `TARGET_PROFILES` rows and Linux musl environments, short-name/triple/Pack
 /// round-trips, negative parsing refusals, and platform-specific manifest native inputs.
 namespace blood.drive_core;
 
@@ -74,6 +74,7 @@ priv fn target_test_cases() -> Vec<TargetSpecCase> {
             triple: "arm64-apple-watchos10.4-simulator",
         },
         TargetSpecCase { target: ANDROID_ARM64, llvm_target: compiler.LlvmTarget.Aarch64Android, arch: compiler.TargetArch.Aarch64, os: compiler.TargetOsKind.Android, obj_format: compiler.ObjFormat.Elf, env: compiler.ParsedEnv.Android, short: "android-arm64", triple: "aarch64-unknown-linux-android28" },
+        TargetSpecCase { target: LINUX_RISCV64, llvm_target: compiler.LlvmTarget.Riscv64Linux, arch: compiler.TargetArch.Riscv64, os: compiler.TargetOsKind.Linux, obj_format: compiler.ObjFormat.Elf, env: compiler.ParsedEnv.Gnu, short: "linux-riscv64", triple: "riscv64-unknown-linux-gnu" },
     ]
 }
 
@@ -81,6 +82,7 @@ priv fn target_test_all_canonical() -> Vec<Target> {
     let out: Vec<Target> = [c.target for c in target_test_cases()]
     out.push(LINUX_X64_MUSL)
     out.push(LINUX_ARM64_MUSL)
+    out.push(LINUX_RISCV64_MUSL)
     out
 }
 
@@ -134,6 +136,10 @@ test "every target's short name and canonical triple parse back to the same targ
     }
     assert Target.parse("x86_64-unknown-linux-musl")? == LINUX_X64_MUSL
     assert Target.parse("aarch64-unknown-linux-musl")? == LINUX_ARM64_MUSL
+    assert Target.parse("riscv64-linux-musl")? == LINUX_RISCV64_MUSL
+    assert LINUX_RISCV64_MUSL.triple() == "riscv64-unknown-linux-musl"
+    assert !target_test_parses("riscv32-linux-musl")
+    assert !target_test_parses("riscv64-linux-muslsf")
     assert LINUX_X64_MUSL.triple() == "x86_64-unknown-linux-musl"
     assert LINUX_ARM64_MUSL.triple() == "aarch64-unknown-linux-musl"
     for spell in ["android-arm64", "aarch64-linux-android", "aarch64-linux-android28", "aarch64-linux-android35", "aarch64-unknown-linux-android28"] {
@@ -469,7 +475,7 @@ test "invalid names, bare architectures and unsupported combinations fail Target
     }
 }
 
-test "all twenty canonical targets differ in equality, ordering, hash, Show, triple and Pack bytes" {
+test "all canonical targets differ in equality, ordering, hash, Show, triple and Pack bytes" {
     let a: Target = Target.parse("macos-arm64")?
     let b: Target = Target.parse("aarch64-apple-darwin")?
     assert a == b
@@ -481,7 +487,7 @@ test "all twenty canonical targets differ in equality, ordering, hash, Show, tri
     assert !(MACOS_ARM64 == MACOS_X64)
 
     let all = target_test_all_canonical()
-    assert all.len() == 20
+    assert all.len() == 22
     for i in 0..all.len() {
         let ti = all[i]
         assert Target.parse(ti.triple())? == ti
@@ -580,8 +586,8 @@ test "refuses x86_64 and wasm32 Apple app device, simulator and Catalyst triples
     }
 }
 
-test "cartesian arch-vendor-os-env matrix accepts only aliases of the twenty canonical targets" {
-    let arches: [str; 3] = ["aarch64", "x86_64", "wasm32"]
+test "cartesian arch-vendor-os-env matrix accepts only aliases of the canonical targets" {
+    let arches: [str; 4] = ["aarch64", "x86_64", "wasm32", "riscv64"]
     let vendors: [str; 3] = ["apple", "pc", "unknown"]
     let oses: [str; 9] = ["darwin", "linux", "windows", "wasi", "unknown", "ios", "tvos", "xros", "watchos"]
     let envs: [str; 10] = ["", "gnu", "musl", "msvc", "darwin", "wasm", "simulator", "macabi", "android", "android28"]

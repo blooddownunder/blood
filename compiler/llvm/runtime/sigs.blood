@@ -581,6 +581,7 @@ pub fn unit_attrs_for(u: UnitUnwind, target: LlvmTarget, attrs: TargetCpuAttrs) 
 ///   (192 B, align 8; MSVC `_JBLEN = 24` `u64`s), restore via `@longjmp(ptr, i32)`.
 /// - `Aarch64Linux`: 1-arg `i32 @_setjmp(ptr) returns_twice` (320 B, align 16; covers glibc/musl
 ///   312 B `sizeof(jmp_buf)`), restore via `@_longjmp(ptr, i32)`.
+/// - `Riscv64Linux`: same Unix convention, 352 B aligned to 16 for a 344 B LP64D `jmp_buf`.
 /// - Other Unix / Wasm: 1-arg `i32 @_setjmp(ptr) returns_twice` (256 B, align 16; covers Bionic
 ///   arm64 256 B, glibc x86_64 200 B, Darwin arm64 192 B / x86_64 148 B, wasi-libc 164 B),
 ///   restore via `@_longjmp(ptr, i32)`.
@@ -627,6 +628,7 @@ pub fn target_setjmp_abi(t: LlvmTarget) -> TargetSetjmpAbi {
         }
         // Exhaustive over `LlvmTarget` so a new target cannot silently inherit 256 B.
         LlvmTarget.Aarch64Linux
+        | LlvmTarget.Riscv64Linux
         | LlvmTarget.X86_64Linux
         | LlvmTarget.Aarch64Android
         | LlvmTarget.Aarch64MacOs
@@ -643,7 +645,7 @@ pub fn target_setjmp_abi(t: LlvmTarget) -> TargetSetjmpAbi {
         | LlvmTarget.Wasm32Unknown
         | LlvmTarget.Wasm32Wasi => {
             let nonlazy = target_uses_nonlazybind(t)
-            let jmp_buf_bytes: u64 = if t is LlvmTarget.Aarch64Linux { 320 } else { 256 }
+            let jmp_buf_bytes: u64 = if t is .Aarch64Linux { 320 } else if t is .Riscv64Linux { 352 } else { 256 }
             TargetSetjmpAbi {
                 setjmp_sym: "_setjmp",
                 longjmp_sym: "_longjmp",

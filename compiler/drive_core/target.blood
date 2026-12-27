@@ -43,6 +43,10 @@ pub const LINUX_ARM64: Target = Target { parsed: compiler.ParsedTarget { target:
 pub const LINUX_X64_MUSL: Target = Target { parsed: compiler.ParsedTarget { target: compiler.LlvmTarget.X86_64Linux, env: compiler.ParsedEnv.Musl } }
 /// ARM64 Linux, musl.
 pub const LINUX_ARM64_MUSL: Target = Target { parsed: compiler.ParsedTarget { target: compiler.LlvmTarget.Aarch64Linux, env: compiler.ParsedEnv.Musl } }
+/// RV64GC Linux with the LP64D ABI, glibc.
+pub const LINUX_RISCV64: Target = Target { parsed: compiler.ParsedTarget { target: compiler.LlvmTarget.Riscv64Linux, env: compiler.ParsedEnv.Gnu } }
+/// RV64GC Linux with the LP64D ABI, musl.
+pub const LINUX_RISCV64_MUSL: Target = Target { parsed: compiler.ParsedTarget { target: compiler.LlvmTarget.Riscv64Linux, env: compiler.ParsedEnv.Musl } }
 /// Intel Windows, MSVC.
 pub const WINDOWS_X64: Target = Target { parsed: compiler.ParsedTarget { target: compiler.LlvmTarget.X86_64Windows, env: compiler.ParsedEnv.Msvc } }
 /// ARM64 Windows, MSVC.
@@ -57,7 +61,7 @@ pub const ANDROID_ARM64: Target = Target { parsed: compiler.ParsedTarget { targe
 /// Why `Target.parse` rejected its text: it names no target Blood builds for.
 @derive(std.Eq, std.Show)
 pub enum TargetInvalid {
-    /// `text` is neither one of the eighteen short names nor a triple of a supported target.
+    /// `text` is neither a short name nor a triple of a supported target.
     Unrecognized { text: str },
 }
 
@@ -157,7 +161,7 @@ pub fn Target.is_android(t: Target) -> bool {
     t.os() is compiler.TargetOsKind.Android
 }
 
-/// The target `text` names: one of the eighteen short names (`macos-arm64`, `wasm32-wasi`,
+/// The target `text` names: one of the short names (`macos-arm64`, `wasm32-wasi`,
 /// `ios-arm64`, `ios-sim-arm64`, `maccatalyst-arm64`, `tvos-sim-arm64`, `watchos-arm64`, ...),
 /// one of the three bare WebAssembly spellings (`wasm32`, `wasi`, `wasip1`), or an LLVM triple
 /// (`aarch64-apple-darwin`, `arm64-apple-tvos17.4`, `arm64-apple-ios17.4-macabi`,

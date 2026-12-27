@@ -97,6 +97,7 @@ test "attribute set #0 keeps non-leaf frame pointers and writes unwind tables on
     assert sj_unix.frame_call_ir is Option.None
     for (t, want_bytes) in [
         (LlvmTarget.Aarch64Linux, 320u64),
+        (LlvmTarget.Riscv64Linux, 352u64),
         (LlvmTarget.X86_64Linux, 256u64),
         (LlvmTarget.Aarch64Android, 256u64),
         (LlvmTarget.Aarch64MacOs, 256u64),
@@ -323,20 +324,10 @@ test "unit_stack_probe_attrs covers every LlvmTarget and lowers to real probes i
     assert has_non_entry_alloca("define void @f() {\nentry:\n  ret void\nbb:\n  %a = alloca i64\n  ret void\n}\n")
     assert has_non_entry_alloca("define void @f() {\nentry:\n  ret void\nbb: ; preds = %entry\n  %a = alloca i64\n  ret void\n}\n")
     assert has_non_entry_alloca("define void @f() {\n  ret void\nbb:\n  %a = alloca i64\n  ret void\n}\n")
-    let all: Vec<LlvmTarget> = [
-        LlvmTarget.Aarch64MacOs, LlvmTarget.X86_64MacOs,
-        LlvmTarget.X86_64Linux, LlvmTarget.Aarch64Linux,
-        LlvmTarget.X86_64Windows, LlvmTarget.Aarch64Windows,
-        LlvmTarget.Wasm32Unknown, LlvmTarget.Wasm32Wasi,
-        LlvmTarget.Aarch64Ios, LlvmTarget.Aarch64IosSimulator,
-        LlvmTarget.Aarch64MacCatalyst, LlvmTarget.Aarch64Tvos,
-        LlvmTarget.Aarch64TvosSimulator, LlvmTarget.Aarch64Xros,
-        LlvmTarget.Aarch64XrosSimulator, LlvmTarget.Aarch64Watchos,
-        LlvmTarget.Aarch64WatchosSimulator, LlvmTarget.Aarch64Android,
-    ]
     let want_warn = "\"warn-stack-size\"=\"${MAX_STACK_FRAME_BYTES}\""
     assert want_warn == "\"warn-stack-size\"=\"16777216\""
-    for tgt in all {
+    for profile in TARGET_PROFILES {
+        let tgt = profile.target
         let frag = unit_stack_probe_attrs(tgt)
         match tgt {
             LlvmTarget.Wasm32Unknown | LlvmTarget.Wasm32Wasi => assert frag == ""
@@ -1032,7 +1023,7 @@ test "C_RT_SIGS renders valid declarations and target TLS across Linux, Windows,
         let rows: Vec<EmitRow> = Vec.new()
         push_c_decls(mut rows, ["strlen", "malloc", "snprintf", "GetCurrentProcess"], target)
         assert rows.len() == 4
-        let nonlazy_attr = if target is .X86_64Linux | .Aarch64Linux { " nonlazybind" } else { "" }
+        let nonlazy_attr = if target is .X86_64Linux | .Aarch64Linux | .Riscv64Linux { " nonlazybind" } else { "" }
         if is_b32 {
             assert rows[0].text == "declare i32 @strlen(ptr nocapture readonly) nounwind readonly\n"
             assert rows[1].text == "declare noalias ptr @malloc(i32) nounwind\n"
@@ -1298,8 +1289,8 @@ priv fn has_emit_row_text(rows: Vec<EmitRow>, key: str, want: str) -> bool {
     } else { false }
 }
 
-test "base_unit_c_decls_for matches canonical C_RT_SIGS and DECL_* across all 18 targets" {
-    assert TARGET_PROFILES.len == 18u64
+test "base_unit_c_decls_for matches canonical C_RT_SIGS and DECL_* across all targets" {
+    assert TARGET_PROFILES.len == 19u64
     let common_c: Vec<str> = ["printf", "fflush", "_exit", "malloc", "free", "memcmp", "strcmp", "strtoll", "strtoull", "strtod"]
     let posix_c: Vec<str> = ["dprintf", "dup2", "posix_memalign"]
     let rebuilt: Vec<EmitRow> = Vec.with_capacity(23u64)
@@ -1336,7 +1327,7 @@ test "base_unit_c_decls_for matches canonical C_RT_SIGS and DECL_* across all 18
         assert has_emit_row_text(got, "@llvm.uadd.sat.i64", "declare i64 @llvm.uadd.sat.i64(i64, i64) nounwind readnone\n")
         assert has_emit_row_text(got, "@llvm.umin.i64", "declare i64 @llvm.umin.i64(i64, i64) nounwind readnone\n")
         let sz = if ptr is PtrWidth.B32 { "i32" } else { "i64" }
-        let nonlazy_attr = if target is .X86_64Linux | .Aarch64Linux { " nonlazybind" } else { "" }
+        let nonlazy_attr = if target is .X86_64Linux | .Aarch64Linux | .Riscv64Linux { " nonlazybind" } else { "" }
         let want_mc = "declare i32 @memcmp(ptr nocapture readonly, "
         want_mc.push("ptr nocapture readonly, $sz) nounwind readonly${nonlazy_attr}\n")
         assert has_emit_row_text(got, "@memcmp", want_mc)

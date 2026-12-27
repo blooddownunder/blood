@@ -531,7 +531,7 @@ pub fn push_runtime_op(mut out: str, mut fe: FnEmitter, c: FnCtx, m: BirModule, 
                 }
             } else {
                 push_c_decls(mut fe.traps.sites, ["syscall"], c.target)
-                let nr = if c.target is LlvmTarget.Aarch64Linux | LlvmTarget.Aarch64Android { "98" } else { "202" }
+                let nr = if c.target is .X86_64Linux { "202" } else { "98" }
                 match park_op {
                     ParkOp.Wait => {
                         let er = expected ?? fail BodyGap { reason: "park wait missing expected" }
@@ -572,7 +572,7 @@ priv fn volatile_width_ok(arch: TargetArch, w: AtomWidth) -> bool {
     match w {
         .U8 | .U16 | .U32 => true
         .U64 => match arch {
-            .Aarch64 | .X86_64 | .Wasm32 => true
+            .Aarch64 | .X86_64 | .Wasm32 | .Riscv64 => true
         }
     }
 }

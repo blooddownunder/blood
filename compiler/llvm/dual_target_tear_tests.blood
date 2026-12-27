@@ -599,14 +599,17 @@ priv fn dt_verify_c_abi_ext_target(cc: str, dir: str, m: BirModule, f_exp: BirFu
     assert c_scalar_param_for(t, BirScalar.U8) == u8_par
     assert c_scalar_param_for(t, BirScalar.I16) == i16_par
     assert c_scalar_param_for(t, BirScalar.U16) == u16_par
-    assert c_scalar_param_for(t, BirScalar.I32) == "i32"
+    let i32_par = if p.arch is .Riscv64 { "i32 signext" } else { "i32" }
+    assert c_scalar_param_for(t, .I32) == i32_par
+    assert c_scalar_param_for(t, .U32) == i32_par
     assert c_scalar_param_for(t, BirScalar.U64) == "i64"
     assert c_bool_ext_for(t) == (if has_bool { "zeroext" } else { "" })
     assert c_incoming_scalar_param_for(t, .I8) == in_i8_par
     assert c_incoming_scalar_param_for(t, .U8) == in_u8_par
     assert c_incoming_scalar_param_for(t, .I16) == in_i16_par
     assert c_incoming_scalar_param_for(t, .U16) == in_u16_par
-    assert c_incoming_scalar_param_for(t, .I32) == "i32"
+    assert c_incoming_scalar_param_for(t, .I32) == i32_par
+    assert c_incoming_scalar_param_for(t, .U32) == i32_par
     assert c_incoming_scalar_param_for(t, .U64) == "i64"
     assert c_incoming_extension_for(t, .I8) == (if in_narrow { "signext" } else { "" })
     assert c_incoming_extension_for(t, .U16) == (if in_narrow { "zeroext" } else { "" })
@@ -628,6 +631,10 @@ priv fn dt_verify_c_abi_ext_target(cc: str, dir: str, m: BirModule, f_exp: BirFu
     assert cll.contains("$i16_ret @p_i16($ci16_par")
     assert cll.contains("$u16_ret @p_u16($cu16_par")
     assert cll.contains("$b_ret @p_b($cb_par")
+    if p.arch is .Riscv64 {
+        assert cll.contains("signext i32 @p_u32(i32 noundef signext")
+        assert cll.contains("signext i32 @p_i32(i32 noundef signext")
+    }
     if !has_narrow {
         assert !cll.contains("signext")
         if !has_bool { assert !cll.contains("zeroext") }
@@ -647,7 +654,7 @@ priv fn dt_verify_c_abi_ext_target(cc: str, dir: str, m: BirModule, f_exp: BirFu
     let memo_ext = emit_memo(m)
     let decl = c_sig_decl(extern_c_sig(m, mut memo_ext, t, ext_sig)?)
     let want_attrs = "${c_extern_unwind_attrs(t)}${c_nonlazybind_attr(t)}"
-    let want_sig = "($i8_par, $u8_par, $i16_par, $u16_par, i32, i64)${want_attrs}"
+    let want_sig = "($i8_par, $u8_par, $i16_par, $u16_par, $i32_par, i64)${want_attrs}"
     assert decl == "declare $in_i8_ret @c_ext_probe${want_sig}"
 
     // 4. closure callback trampoline (@__blood_cb_*: outgoing return, incoming parameters)
@@ -674,7 +681,7 @@ priv fn dt_verify_c_abi_ext_target(cc: str, dir: str, m: BirModule, f_exp: BirFu
         } catch { BodyGap { .. } => true }
     }
 
-    // 6. clang backend ISel judge across all 10 triples on emitted wrapper + extern decl + trampoline + block
+    // 6. clang backend ISel judge across all triples on emitted wrapper + extern decl + trampoline + block
     let sym2 = memo_fn_symbol(m, memo_cb, 2)?
     let sym4 = memo_fn_symbol(m, memo_blk, 4)?
     let full_ir = "target datalayout = \"${shard_layout(p.target)}\"\ntarget triple = \"$triple\"\n"
@@ -695,7 +702,7 @@ priv fn dt_verify_c_abi_ext_target(cc: str, dir: str, m: BirModule, f_exp: BirFu
     dt_judge(cc, triple, "c_ext_${p.spelling()}", "-O2", full_ir)?
 }
 
-test "all 10 TARGET_PROFILES match clang C ABI narrow integer, enum tag, and bool extensions across exports, extern calls, callbacks, and ObjC blocks" {
+test "all TARGET_PROFILES match clang C ABI integer, enum tag, and bool extensions across exports, extern calls, callbacks, and ObjC blocks" {
     let m = dt_c_abi_ext_module()
     let f_exp = m.functions[0].function.clone()
     let f_exp_i8 = m.functions[3].function.clone()
@@ -740,6 +747,8 @@ test "all 10 TARGET_PROFILES match clang C ABI narrow integer, enum tag, and boo
         let dir = std.os.temp_dir("/tmp", "blood-8target-c-ext")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         let c_probe = "#include <stdbool.h>\n#include <stdint.h>\nextern int8_t e_i8(int8_t); extern uint8_t e_u8(uint8_t); extern int16_t e_i16(int16_t); extern uint16_t e_u16(uint16_t); extern bool e_b(bool);\nint8_t p_i8(int8_t x) { return e_i8(x); }\nuint8_t p_u8(uint8_t x) { return e_u8(x); }\nint16_t p_i16(int16_t x) { return e_i16(x); }\nuint16_t p_u16(uint16_t x) { return e_u16(x); }\nbool p_b(bool x) { return e_b(x); }\n"
+        c_probe.push("extern uint32_t e_u32(uint32_t); extern int32_t e_i32(int32_t);\n")
+        c_probe.push("uint32_t p_u32(uint32_t x) { return e_u32(x); }\nint32_t p_i32(int32_t x) { return e_i32(x); }\n")
         shard_test_write("$dir/probe.c", c_probe)?
 
         for p in TARGET_PROFILES {

@@ -9,6 +9,7 @@ pub enum CAbi {
     SysV64,
     Win64,
     Wasm32,
+    Riscv64,
 }
 
 /// The C ABI a target crosses calls under, projected directly from `TARGET_PROFILES`.
@@ -27,6 +28,7 @@ pub fn c_abi_name(a: CAbi) -> str {
         CAbi.SysV64 => "SysV64"
         CAbi.Win64 => "Win64"
         CAbi.Wasm32 => "Wasm32"
+        CAbi.Riscv64 => "Riscv64"
     }
 }
 

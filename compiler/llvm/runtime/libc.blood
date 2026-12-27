@@ -96,8 +96,10 @@ pub fn is_linux_only(symbol: str) -> bool {
 /// foreign code and returns from `@export`/`@c_fn` or callbacks), projected from `TARGET_PROFILES`:
 /// Darwin, x86-64 System V (`X86_64Linux`), and WebAssembly (`Wasm32Unknown`, `Wasm32Wasi`) keep
 /// `llvm_scalar_row(s).c_ext` (`signext`/`zeroext`); standard AAPCS64 (`Aarch64Linux`,
-/// `Aarch64Android`, `Aarch64Windows`) and Win64 (`X86_64Windows`) emit none.
+/// `Aarch64Android`, `Aarch64Windows`) and Win64 (`X86_64Windows`) emit none. RV64 additionally
+/// sign-extends both signed and unsigned 32-bit integers to XLEN.
 pub fn c_extension_for(t: LlvmTarget, s: BirScalar) -> str {
+    if c_abi(t) is .Riscv64 && (s is .I32 | .U32) { return "signext" }
     match target_profile(t).c_narrow_int_ext {
         CNarrowIntExt.SignZeroExt => llvm_scalar_row(s).c_ext,
         CNarrowIntExt.None => "",
@@ -114,7 +116,7 @@ priv fn c_incoming_extension_for(t: LlvmTarget, s: BirScalar) -> str {
 
 /// Target-aware C ABI extension attribute for an outgoing `_Bool` (`i1`), projected from
 /// `TARGET_PROFILES`: standard AAPCS64 (`Aarch64Linux`, `Aarch64Android`, `Aarch64Windows`) emits
-/// plain `i1`; Darwin, x86-64 System V, Win64 (`X86_64Windows`), and WebAssembly emit `"zeroext"`.
+/// plain `i1`; Darwin, x86-64 System V, Win64, RV64 and WebAssembly emit `"zeroext"`.
 pub fn c_bool_ext_for(t: LlvmTarget) -> str {
     match target_profile(t).c_bool_ext {
         CBoolExt.ZeroExt => "zeroext",
